@@ -1,6 +1,7 @@
 command::use_renv()
 
 suppressPackageStartupMessages({
+  library(agetime)
   library(command)
   library(dplyr)
   library(readr)
@@ -50,7 +51,7 @@ out <- full_join(
     deaths_source,
     population_source
   ) |>
-  arrange(country, year, sex, age)
+  arrange(country, year, sex, age_lower(age))
 
 dir.create(dirname(.out), recursive = TRUE, showWarnings = FALSE)
 csv_path <- file.path(tempdir(), sub("\\.zip$", "", basename(.out)))

@@ -4,7 +4,7 @@ YEAR_MAX := 2025
 YEAR_MAX_POPULATION := $(shell expr $(YEAR_MAX) + 1)
 WEEK_REQUIRED_STMF := 52
 
-.PHONY: all clean .COPY nso
+.PHONY: all nso copy clean 
 
 all: out/data.csv.zip \
      out/fig_lifeexp.pdf
@@ -78,44 +78,6 @@ out/wpp/population.rds: src/wpp/population.R \
 	Rscript $^ $@
 
 
-## intermediate
-
-out/intermediate/population.rds: src/intermediate/population.R \
-  out/hmd/population.rds \
-  out/wpp/population.rds
-	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX_POPULATION)
-
-out/intermediate/deaths.rds: src/intermediate/deaths.R \
-  out/hmd/deaths.rds \
-  out/stmf/deaths.rds \
-  out/nso/deaths.rds
-	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX)
-
-out/intermediate/exposure.rds: src/intermediate/exposure.R \
-  out/intermediate/population.rds
-	Rscript $^ $@
-
-out/intermediate/vals_lifeexp.rds: src/intermediate/vals_lifeexp.R \
-  out/data.csv.zip \
-  out/hmd/lifeexp.rds
-	Rscript $^ $@
-
-out/data.csv.zip: src/data.R \
-  out/intermediate/deaths.rds \
-  out/intermediate/exposure.rds
-	Rscript $^ $@
-
-out/fig_lifeexp.pdf: src/fig_lifeexp.R \
-  out/intermediate/vals_lifeexp.rds
-	Rscript $^ $@
-
-# Copy the analysis product into the sibling multi-covid-model data directory.
-.COPY: out/data.csv.zip
-	mkdir -p ../multi-covid-model/data
-	cp out/data.csv.zip ../multi-covid-model/data/
-	rm -f ../multi-covid-model/data/*.csv
-
-
 ## nso
 
 out/nso/canada.rds: src/nso/canada.R \
@@ -160,6 +122,47 @@ nso: out/nso/canada.rds \
      out/nso/korea.rds \
      out/nso/taiwan.rds \
      out/nso/deaths.rds
+
+
+## intermediate outputs
+
+out/intermediate/population.rds: src/intermediate/population.R \
+  out/hmd/population.rds \
+  out/wpp/population.rds
+	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX_POPULATION)
+
+out/intermediate/deaths.rds: src/intermediate/deaths.R \
+  out/hmd/deaths.rds \
+  out/stmf/deaths.rds \
+  out/nso/deaths.rds
+	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX)
+
+out/intermediate/exposure.rds: src/intermediate/exposure.R \
+  out/intermediate/population.rds
+	Rscript $^ $@
+
+out/intermediate/vals_lifeexp.rds: src/intermediate/vals_lifeexp.R \
+  out/data.csv.zip \
+  out/hmd/lifeexp.rds
+	Rscript $^ $@
+
+
+## final outputs
+
+out/data.csv.zip: src/data.R \
+  out/intermediate/deaths.rds \
+  out/intermediate/exposure.rds
+	Rscript $^ $@
+
+out/fig_lifeexp.pdf: src/fig_lifeexp.R \
+  out/intermediate/vals_lifeexp.rds
+	Rscript $^ $@
+
+
+# Copy data.csv.zip into the multi-covid-model/data
+
+copy: out/data.csv.zip
+	cp out/data.csv.zip ../multi-covid-model/data/
 
 
 ## clean
