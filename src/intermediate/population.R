@@ -90,5 +90,4 @@ out <- joined |>
   ) |>
   arrange(country, year, sex, age)
 
-dir.create(dirname(.out), recursive = TRUE, showWarnings = FALSE)
 write_rds(out, file = .out)

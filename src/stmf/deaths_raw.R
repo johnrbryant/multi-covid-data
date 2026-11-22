@@ -1,6 +1,7 @@
 command::use_renv()
 
 suppressPackageStartupMessages({
+  library(agetime)
   library(command)
   library(dplyr)
   library(readr)
@@ -65,7 +66,8 @@ out <- files |>
   list_rbind() |>
   group_by(country, year, sex, age) |>
   summarise(count = sum(count, na.rm = TRUE), .groups = "drop") |>
-  select(country, year, sex, age, count)
+  select(country, year, sex, age, count) |>
+  mutate(age = age_standard(age))
 
 dir.create(dirname(.out), recursive = TRUE, showWarnings = FALSE)
 write_rds(out, file = .out)

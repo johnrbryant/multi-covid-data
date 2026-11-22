@@ -1,6 +1,7 @@
 command::use_renv()
 
 suppressPackageStartupMessages({
+  library(agetime)
   library(command)
   library(dplyr)
   library(readr)
@@ -8,7 +9,7 @@ suppressPackageStartupMessages({
 
 cmd_assign(
   .population = "out/intermediate/population.rds",
-  .out = "out/intermediate/exposure.rds"
+  .out = "out/intermediate/exposure.csv"
 )
 
 out <- read_rds(.population) |>
@@ -40,7 +41,14 @@ out <- read_rds(.population) |>
     exposure,
     population_source
   ) |>
-  arrange(country, year, sex, age)
+  arrange(country, year, sex, age) |>
+    age_df_assert_values(
+    age = age,
+    by = c(country, year, sex),
+    no_gap = TRUE,
+    no_total = TRUE,
+    no_overlap = TRUE
+  )
 
-dir.create(dirname(.out), recursive = TRUE, showWarnings = FALSE)
-write_rds(out, file = .out)
+
+write_csv(out, file = .out)

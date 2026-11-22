@@ -1,13 +1,14 @@
-YEAR_MIN := 1960
-YEAR_MAX := 2025
-# 1 January after the last year, so exposure exists for YEAR_MAX.
-YEAR_MAX_POPULATION := $(shell expr $(YEAR_MAX) + 1)
-WEEK_REQUIRED_STMF := 52
+year_min := 1960
+year_max := 2025
+# 1 January after the last year, so exposure exists for year_max.
+year_max_population := $(shell expr $(year_max) + 1)
+week_required_stmf := 52
 
-.PHONY: all nso copy clean 
+.PHONY: all nso clean copy
 
-all: out/data.csv.zip \
-     out/fig_lifeexp.pdf
+all: out/final/deaths.csv.zip \
+     out/final/exposure.csv.zip \
+     out/final/fig_lifeexp.pdf
 
 
 ## hmd
@@ -54,23 +55,23 @@ out/stmf/deaths_raw.rds: src/stmf/deaths_raw.R \
 out/stmf/countries.rds: src/stmf/countries.R \
   data/stmf/countries.csv \
   data/stmf/STMFinput-2.zip
-	Rscript $^ $@ --year_required=$(YEAR_MAX) --week_required=$(WEEK_REQUIRED_STMF)
+	Rscript $^ $@ --year_required=$(year_max) --week_required=$(week_required_stmf)
 
 out/stmf/deaths.rds: src/stmf/deaths.R \
   out/stmf/deaths_raw.rds \
   out/stmf/countries.rds
-	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX)
+	Rscript $^ $@ --year_min=$(year_min) --year_max=$(year_max)
 
 
 ## wpp
 
 out/wpp/popn_est_raw.rds: src/wpp/popn_est_raw.R \
   data/wpp/WPP2024_Population1JanuaryBySingleAgeSex_Medium_1950-2023.gz
-	Rscript $^ $@ --year_min=$(YEAR_MIN)
+	Rscript $^ $@ --year_min=$(year_min)
 
 out/wpp/popn_proj_raw.rds: src/wpp/popn_proj_raw.R \
   data/wpp/WPP2024_Population1JanuaryBySingleAgeSex_Medium_2024-2100.gz
-	Rscript $^ $@ --year_max=$(YEAR_MAX_POPULATION)
+	Rscript $^ $@ --year_max=$(year_max_population)
 
 out/wpp/population.rds: src/wpp/population.R \
   out/wpp/popn_est_raw.rds \
@@ -113,7 +114,7 @@ out/nso/deaths.rds: src/nso/deaths.R \
   out/nso/korea.rds \
   out/nso/taiwan.rds \
   out/hmd/countries.rds
-	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX)
+	Rscript $^ $@ --year_min=$(year_min) --year_max=$(year_max)
 
 nso: out/nso/canada.rds \
      out/nso/hong_kong.rds \
@@ -126,47 +127,49 @@ nso: out/nso/canada.rds \
 
 ## intermediate outputs
 
-out/intermediate/population.rds: src/intermediate/population.R \
-  out/hmd/population.rds \
-  out/wpp/population.rds
-	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX_POPULATION)
-
-out/intermediate/deaths.rds: src/intermediate/deaths.R \
+out/intermediate/deaths.csv: src/intermediate/deaths.R \
   out/hmd/deaths.rds \
   out/stmf/deaths.rds \
   out/nso/deaths.rds
-	Rscript $^ $@ --year_min=$(YEAR_MIN) --year_max=$(YEAR_MAX)
+	Rscript $^ $@ --year_min=$(year_min) --year_max=$(year_max)
 
-out/intermediate/exposure.rds: src/intermediate/exposure.R \
+out/intermediate/population.rds: src/intermediate/population.R \
+  out/hmd/population.rds \
+  out/wpp/population.rds
+	Rscript $^ $@ --year_min=$(year_min) --year_max=$(year_max_population)
+
+out/intermediate/exposure.csv: src/intermediate/exposure.R \
   out/intermediate/population.rds
 	Rscript $^ $@
 
 out/intermediate/vals_lifeexp.rds: src/intermediate/vals_lifeexp.R \
-  out/data.csv.zip \
+  out/intermediate/deaths.csv \
+  out/intermediate/exposure.csv \
   out/hmd/lifeexp.rds
 	Rscript $^ $@
 
 
 ## final outputs
 
-out/data.csv.zip: src/data.R \
-  out/intermediate/deaths.rds \
-  out/intermediate/exposure.rds
-	Rscript $^ $@
+out/final/deaths.csv.zip: out/intermediate/deaths.csv
+	rm -f $@ && zip -j $@ $<
 
-out/fig_lifeexp.pdf: src/fig_lifeexp.R \
+out/final/exposure.csv.zip: out/intermediate/exposure.csv
+	rm -f $@ && zip -j $@ $<
+
+out/final/fig_lifeexp.pdf: src/final/fig_lifeexp.R \
   out/intermediate/vals_lifeexp.rds
 	Rscript $^ $@
-
-
-# Copy data.csv.zip into the multi-covid-model/data
-
-copy: out/data.csv.zip
-	cp out/data.csv.zip ../multi-covid-model/data/
 
 
 ## clean
 
 clean:
 	rm -rf out
-	mkdir out
+	mkdir out out/hmd out/stmf out/nso out/intermediate out/final
+
+## copy
+
+copy:
+	rm -rf out
+	mkdir out out/hmd out/stmf out/nso out/intermediate out/final

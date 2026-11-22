@@ -9,40 +9,28 @@ suppressPackageStartupMessages({
 })
 
 cmd_assign(
-  .lifeexp = "out/intermediate/vals_lifeexp.rds",
-  .out = "out/fig_lifeexp.pdf"
+  .vals = "out/intermediate/vals_lifeexp.rds",
+  .out = "out/final/fig_lifeexp.pdf"
 )
 
-joined <- read_rds(.lifeexp) |>
-  filter(is.finite(ex_data), is.finite(ex_hmd))
+vals <- read_rds(.vals)
 
-combos <- joined |>
+combos <- vals |>
   distinct(country, sex) |>
   arrange(country, sex)
 
-data <- joined |>
-  pivot_longer(
-    cols = c(ex_hmd, ex_data),
-    names_to = "source",
-    values_to = "life_expectancy"
-  ) |>
-  mutate(
-    source = if_else(source == "ex_hmd", "HMD", "Data file")
-  )
-
-dir.create(dirname(.out), recursive = TRUE, showWarnings = FALSE)
-
-pdf(file = .out, paper = "a4r", onefile = TRUE)
+pdf(file = .out,
+    paper = "a4r",
+    onefile = TRUE)
 for (i in seq_len(nrow(combos))) {
   country_i <- combos$country[[i]]
   sex_i <- combos$sex[[i]]
-  data_i <- data |>
+  data_i <- vals |>
     filter(country == country_i, sex == sex_i)
-
-  p <- ggplot(data_i, aes(x = year, y = life_expectancy, colour = source)) +
+  p <- ggplot(data_i, aes(x = year, y = ex, colour = source)) +
     geom_vline(xintercept = 2020, linewidth = 0.3, colour = "grey50") +
     geom_line(linewidth = 0.4) +
-    scale_colour_manual(values = c(HMD = "black", "Data file" = "darkorange")) +
+    scale_colour_manual(values = c(HMD = "darkblue", "Data file" = "darkorange")) +
     labs(
       title = paste(country_i, sex_i, sep = " - "),
       x = "Year",
